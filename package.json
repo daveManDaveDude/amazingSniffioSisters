@@ -1,0 +1,17 @@
+{
+  "name":"amazing-sniffio-sisters",
+  "version":"1.0.0",
+  "private":true,
+  "description":"An original 32-stage platform adventure for the browser and Android TV 12.",
+  "repository":"github:daveManDaveDude/amazingSniffioSisters",
+  "engines":{"node":">=22"},
+  "scripts":{
+    "start":"node tools/serve.mjs",
+    "build":"node tools/browser.mjs",
+    "assets":"node tools/art.cjs && node tools/audio.cjs",
+    "test":"node tools/browser.mjs --check && node --test tests/*.test.mjs",
+    "android":"powershell.exe -NoProfile -ExecutionPolicy Bypass -File android/build.ps1",
+    "tv:test":"powershell.exe -NoProfile -ExecutionPolicy Bypass -File android/test-emulator.ps1"
+  },
+  "devDependencies":{"sharp":"0.35.6"}
+}

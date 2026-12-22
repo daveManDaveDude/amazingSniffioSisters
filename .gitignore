@@ -1,0 +1,38 @@
+# Dependencies, generated builds and local archives
+node_modules/
+/build/
+*.apk
+*.apk.sha256
+*.aab
+*.idsig
+*.tar
+*.zip
+*.class
+*.dex
+*.log
+
+# The Sites checkout has its own Git history and hosting identity.
+# Track site/dist as normal files in the source repository.
+/site/.git
+/site/.openai/
+/site/dist/.openai/
+.wrangler/
+
+# Signing material, secrets and machine-local settings
+.env
+.env.*
+*.p12
+*.pfx
+*.dpapi
+*.keystore
+*.jks
+*.pem
+*.key
+key.properties
+local.properties
+.idea/
+.vscode/
+.codex/
+.agents/
+.DS_Store
+Thumbs.db

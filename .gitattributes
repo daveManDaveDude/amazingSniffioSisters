@@ -1,0 +1,9 @@
+* text=auto eol=lf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary
+*.webp binary
+*.wav binary
+*.ttf binary
+# Keep the original font licence texts byte-identical to the shipped copies.
+site/dist/assets/*-OFL.txt -whitespace
