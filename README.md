@@ -1,10 +1,12 @@
 # Amazing Sniffio Sisters
 
-[Play in a browser](https://amazingsniffiosisters.davemandave.chatgpt.site/) · [Android TV 12 guide](android-release/INSTALL.md) · [Build and test](android/BUILD.md)
+[**Play in a browser**](https://amazingsniffiosisters.davemandave.chatgpt.site/) · [**Download the signed Android TV APK (v1.0.0)**](https://github.com/daveManDaveDude/amazingSniffioSisters/releases/download/v1.0.0/Amazing-Sniffio-Sisters-TV.apk) · [TV guide](android-release/INSTALL.md) · [Build and test](android/BUILD.md)
 
 ![Pippa and Nell in Amazing Sniffio Sisters](site/dist/assets/title.webp)
 
 Run, leap and collect all 96 golden bones across eight worlds. Pippa jumps higher. Nell runs faster. Switch between the two pups during a run. This is a single-player adventure.
+
+The [Android TV release](https://github.com/daveManDaveDude/amazingSniffioSisters/releases/tag/v1.0.0) runs offline on Android TV 12 or newer. See the [installation guide](android-release/INSTALL.md#installer-and-updates) or [download the SHA-256 checksum](https://github.com/daveManDaveDude/amazingSniffioSisters/releases/download/v1.0.0/Amazing-Sniffio-Sisters-TV.apk.sha256).
 
 ## Controls
 
@@ -54,7 +56,7 @@ cd amazingSniffioSisters
 npm start
 ```
 
-For the test suite, install JDK 17 and run `npm test`. Building the native TV app also needs the [Android SDK tools](android/BUILD.md). The repository contains the source and game assets. APKs and signing keys stay local.
+For the test suite, install JDK 17 and run `npm test`. Building the native TV app also needs the [Android SDK tools](android/BUILD.md).
 
 ## Source
 
