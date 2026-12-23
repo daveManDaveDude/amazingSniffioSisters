@@ -39,10 +39,10 @@ test('32 distinct stages each have 3 bells, 3 treasures, an end gate and a boss 
   }
   assert.equal(hashes.size,32)
 })
-test('128 playthroughs collect all bones and match Java physics on both control schemes',()=>{
+test('192 keyboard, remote and gamepad runs collect all bones and match Java physics',()=>{
   const bin=jdk(),out='build/replay'
   fs.mkdirSync(out,{recursive:true})
-  processOutput(path.join(bin,'javac'),['--release','8','-encoding','UTF-8','-d',out,'android/src/Port.java','android/src/Game.java','tests/Replay.java'])
+  processOutput(path.join(bin,'javac'),['--release','8','-encoding','UTF-8','-d',out,'android/src/Port.java','android/src/Game.java','android/src/PadState.java','tests/Replay.java'])
   let inputs=[],expected=[]
   for(let n=0;n<32;n++)for(let hero of [0,1])for(let tv of [false,true]){
     const r=solution(n,hero,tv)
@@ -53,6 +53,29 @@ test('128 playthroughs collect all bones and match Java physics on both control 
     assert.equal(r.game.state().checkpoint,3)
     inputs.push([n,hero,+tv,r.replay.join('')].join(' '))
     expected.push(r.samples.join(' '))
+    if(!tv){
+      // Replay unassisted routes through both controller adapters, including
+      // diagonal steering. The Y component must never change the sister.
+      const {game}=fixture(n,hero,true)
+      let prior=0
+      const trace=[]
+      for(let i=0;i<r.replay.length;i++){
+        const input=r.replay[i], dir=input&3
+        const bits=((dir===2?32768:dir===0?16384:0)|8192)<<4|(input&4?1:0)
+        if(bits!==prior)game.padInput(prior,bits)
+        prior=bits
+        game.tick()
+        if(i%47===0){
+          const a=game.state()
+          trace.push([Math.round(a.x*100),Math.round(a.y*100),a.hp,a.coins,a.bones,a.checkpoint,a.bossHP].join(','))
+        }
+      }
+      assert.equal(game.state().mode,5)
+      assert.equal(game.state().hero,hero)
+      assert.deepEqual(trace,r.samples)
+      inputs.push([n,hero,2,r.replay.join('')].join(' '))
+      expected.push(trace.join(' '))
+    }
   }
   const actual=processOutput(path.join(bin,'java'),['-cp',out,'uk.co.davemandave.sniffiosisters.tv.Replay'],inputs.join('\n')+'\n').split(/\r?\n/)
   for(let i=0;i<inputs.length;i++)assert.equal(actual[i],expected[i],'Input '+inputs[i].slice(0,6))

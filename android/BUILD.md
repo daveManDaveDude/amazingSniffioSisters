@@ -19,6 +19,8 @@ The second line is only needed for emulator testing. The emulator also needs Win
 
 ## Development
 
+The [controller kit](../GAMEPAD-KIT.md) uses the same physical controls on TV and in the browser. The campaign tests replay 192 stage runs across 32 stages, two sisters and three input methods (keyboard, remote and gamepad). The [controller tests](../tests/gamepad.test.mjs) also check disconnects, sparse browser slots, trigger and stick thresholds, jump heights and the controller check.
+
 Run from the project root.
 
 ```powershell
@@ -40,6 +42,7 @@ The tests use real input sequences. A route planner starts each stage with the s
 npm.cmd run android -- -CompileOnly
 npm.cmd run android
 npm.cmd run tv:test
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File android/test-emulator.ps1 -VirtualPad
 ```
 
 [build.ps1](build.ps1) compiles resources with aapt2, Java with javac, classes to DEX with D8, aligns the APK and signs it. The unsigned option prints the temporary output directory. The signed command verifies alignment, signature and uncompressed audio before writing the [release](../android-release) and checksum.
@@ -49,6 +52,18 @@ The signing identity lives in the original Windows user’s local app data under
 For an update, retain the package ID, signing key and save format. Increment versionCode and versionName in [AndroidManifest.xml](AndroidManifest.xml). Check the installed app UID and checksum after installation.
 
 [test-emulator.ps1](test-emulator.ps1) creates a dedicated 1080p TV AVD under `build/avd`, verifies that it is API 31, installs the release, tests controls and settings, and shuts the emulator down. The emulator runs without speaker output. The test checks successful decoding of all effects and the first music track. Screenshots are saved in `build/tv-*.png`.
+
+With `-VirtualPad`, the script also runs [the hardware layout test](../tests/virtual-pad.cjs) on the dedicated emulator. It uses Android’s built-in uinput tool to register a simulated DualSense, navigates to Controller check with a stick and hat, verifies a simultaneous held direction and Cross, removes the device and checks that a new device can resume with Options. It does not pair physical hardware.
+
+## Controller starter kit
+
+From the repository root, run the following command to rebuild `Sniffio-Gamepad-Kit.zip` after changing the controller adapters or [examples](../GAMEPAD-KIT.md).
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools/controller-kit.ps1
+```
+
+The script extracts the archive, checks its contents, compiles the Android example and checks both browser scripts. Open the extracted `index.html` through localhost or HTTPS to try the example with a paired controller.
 
 ## ChatGPT Site
 

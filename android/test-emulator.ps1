@@ -1,6 +1,6 @@
 # The smoke test runs only on the project's disposable, headless TV emulator.
 [CmdletBinding()]
-param()
+param([switch]$VirtualPad)
 . "$PSScriptRoot\env.ps1"
 $build = Join-Path $root 'build'
 $env:ANDROID_AVD_HOME = Join-Path $build 'avd'
@@ -25,6 +25,13 @@ function Send-TVKey([int]$Key) {
     & $adb -s $serial shell input keyevent $Key
     Assert-ToolSuccess 'D-pad event'
     Start-Sleep -Milliseconds 240
+}
+function Send-PadKeys([int[]]$Keys) {
+    foreach ($key in $Keys) {
+        & $adb -s $serial shell input gamepad keyevent $key
+        Assert-ToolSuccess 'Emulated gamepad event'
+        Start-Sleep -Milliseconds 185
+    }
 }
 function Start-TVGame {
     & $adb -s $serial shell am start -W -n "$packageName/.GameActivity"
@@ -105,9 +112,30 @@ try {
     Start-Sleep -Seconds 3
     Get-TVScreen 'restored'
     Test-TVGame
+    # Options pauses and resumes. Circle twice returns to the title.
+    Send-PadKeys @(108)
+    Get-TVScreen 'pad-pause'
+    Send-PadKeys @(108)
+    Get-TVScreen 'pad-resume'
+    Send-PadKeys @(97,97,20,22,96,22,96,99)
+    Get-TVScreen 'pad-retro'
+    # Triangle must have no side effect while testing. Toggle on the title.
+    Send-PadKeys @(100,97,97,100,20,22,96,22,96,96)
+    Get-TVScreen 'pad-modern'
+    Send-PadKeys @(97,97,96)
+    Get-TVScreen 'pad-play'
+    Send-PadKeys @(99)
+    Get-TVScreen 'pad-switch'
+    Send-PadKeys @(100)
+    Get-TVScreen 'pad-style'
+    Test-TVGame
     & $adb -s $serial shell dumpsys gfxinfo $packageName | Select-String 'Total frames|Janky frames|percentile'
     node "$root\tests\emulator.cjs"
     Assert-ToolSuccess 'TV visual checks'
+    if ($VirtualPad) {
+        node "$root\tests\virtual-pad.cjs"
+        Assert-ToolSuccess 'Virtual controller and disconnect checks'
+    }
 } finally {
     if($owned){ & $adb -s $serial emu kill }
 }

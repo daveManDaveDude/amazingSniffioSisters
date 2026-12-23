@@ -25,6 +25,20 @@ async function main(){
   assert(diff(cold,title)>26,'Retro title survives restart')
   assert(diff(retro,restored,31,17,258,29)<5,'HUD style and sister survive restart')
   assert(diff(retro,restored,0,305,640,42)<28,'Retro gameplay survives restart')
-  console.log('TV installation, navigation, movement, switch, pause, audio and saved settings checked.')
+  const [padPause,resume,checkRetro,checkModern,play,switched,style]=await Promise.all(
+    ['pad-pause','pad-resume','pad-retro','pad-modern','pad-play','pad-switch','pad-style'].map(image))
+  assert(diff(padPause,resume)>25,'Options must pause and resume')
+  // Both themes share the panel and symbols. Only the retro Back button
+  // fills the top-left corner of its bounding rectangle.
+  const red=(img,x,y)=>img[(640*y+x)*3]
+  for(const image of [checkRetro,checkModern]){
+    assert(red(image,417,181)>200,'Square glyph on the controller check')
+    assert(red(image,242,305)>200,'Back button')
+  }
+  assert(red(checkRetro,232,292)>200 && red(checkModern,232,292)<75,'Square vs rounded Back button')
+  assert(diff(checkModern,play)>28,'Cross starts from title')
+  assert(diff(play,switched,32,13,28,32)>7,'Square switches sisters')
+  assert(diff(switched,style,0,303,640,52)>12,'Triangle changes graphics in play')
+  console.log('TV install, remote, gamepad, controller check, movement, pause, audio and saved settings checked.')
 }
 main().catch(e=>{console.error(e);process.exitCode=1})

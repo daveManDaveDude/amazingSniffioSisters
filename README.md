@@ -6,20 +6,29 @@
 
 Run, leap and collect all 96 golden bones across eight worlds. Pippa jumps higher. Nell runs faster. Switch between the two pups during a run. This is a single-player adventure.
 
-The [Android TV release](https://github.com/daveManDaveDude/amazingSniffioSisters/releases/tag/v1.0.0) runs offline on Android TV 12 or newer. See the [installation guide](android-release/INSTALL.md#installer-and-updates) or [download the SHA-256 checksum](https://github.com/daveManDaveDude/amazingSniffioSisters/releases/download/v1.0.0/Amazing-Sniffio-Sisters-TV.apk.sha256).
+**Version 1.1.0** adds DualSense support and a controller check to the [browser game](https://amazingsniffiosisters.davemandave.chatgpt.site/) and [Android TV source](android/BUILD.md#apk-builds). Keep the stick held as you jump to carry your speed. The game pauses if the active controller disconnects.
+
+The [v1.0.0 APK](https://github.com/daveManDaveDude/amazingSniffioSisters/releases/tag/v1.0.0) is the earlier release for Android TV 12 or newer. It runs offline and predates the controller check. See [installation and updates](android-release/INSTALL.md#installer-and-updates) or [download the v1.0.0 checksum](https://github.com/daveManDaveDude/amazingSniffioSisters/releases/download/v1.0.0/Amazing-Sniffio-Sisters-TV.apk.sha256).
 
 ## Controls
 
-| Action | Keyboard | Sony remote | Standard gamepad |
-| --- | --- | --- | --- |
-| Navigate and select | Arrows and Enter | D-pad and OK | D-pad and A |
-| Run | Left/Right or A/D | Left/Right | D-pad or left stick |
-| Jump | Hold Space, Z or Up | OK or Up | A |
-| Switch sisters | X or Down | Down | X |
-| Pause | P or Escape | Back | Start |
-| Change graphics | G or the screen icon | Pause, then Up | Y |
-| Sound | M or the speaker | Pause, then Up and Right twice | Use the menu |
-| Full screen | F in supported browsers | Automatic | Use the browser button |
+**Using a PS5 controller?** [Pair it once and switch between TV and console](CONTROLLERS.md). In a browser, connect the controller to the device running the game, focus the page and tap a direction. Open **How to play → Controller check** to try the buttons without changing your progress.
+
+[Print the one-page guide for all three games](output/pdf/DualSense-on-BRAVIA.pdf) or [reuse the Android and browser controls in a new game](GAMEPAD-KIT.md).
+
+| Action | Keyboard | Sony remote | DualSense | Standard pad |
+| --- | --- | --- | --- | --- |
+| Navigate and select | Arrows and Enter | D-pad and OK | Stick or D-pad, × Cross | D-pad and A |
+| Run | Left/Right or A/D | Left/Right | Left stick or D-pad | Left stick or D-pad |
+| Jump | Hold Space, Z or Up | OK or Up | × Cross | A |
+| Switch sisters | X or Down | Down | □ Square | X |
+| Pause or resume | P | Back, then OK | Options | Start |
+| Back | Escape | Back | ○ Circle | B |
+| Change graphics | G or the screen icon | Pause, then Up | △ Triangle | Y |
+| Sound | M or the speaker | Pause, then Up and Right twice | Pause menu | Pause menu |
+| Full screen | F in supported browsers | Automatic | Browser button | Browser button |
+
+Hold Cross for a high jump or release it early to hop. Let go of the stick to slow down in the air. After a disconnect, reconnect and press Options, or press OK on the remote.
 
 **Playing on a phone** works best in landscape. Tap Play and hold a direction with one thumb. Tap or hold the jump button with the other. Tap the pup in the top left to switch.
 
@@ -60,6 +69,7 @@ For the test suite, install JDK 17 and run `npm test`. Building the native TV ap
 
 ## Source
 
+* [Gamepad kit for future games](GAMEPAD-KIT.md) explains the Android and browser adapters, their button mapping and how to handle lost connections.
 * [Game.java](android/src/Game.java) contains stage layouts, input, animation, physics, checkpoint logic and drawing commands. [GameActivity.java](android/src/GameActivity.java) implements the native Android Canvas and audio interface. No WebView or network permission is needed.
 * [tools/browser.mjs](tools/browser.mjs) turns the portable subset of the Java source into [game.mjs](site/dist/game.mjs). Edit Game.java and run `npm run build`. The browser-specific Canvas, storage, input and audio implementation is [browser.mjs](site/dist/browser.mjs).
 * [Art and prompts](art/README.md) and the [texture packer](tools/art.cjs) supply the artwork. [The sound generator](tools/audio.cjs) synthesises 13 effects and eight original music tracks. To regenerate these assets, run `npm ci` and `npm run assets`.

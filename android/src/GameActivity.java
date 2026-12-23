@@ -14,25 +14,30 @@ import android.util.Log;
 import android.view.*;
 import java.io.IOException;
 import java.io.InputStream;
+import uk.co.davemandave.controls.Gamepad;
 
-public final class GameActivity extends Activity {
+public final class GameActivity extends Activity implements Gamepad.Listener {
     private Screen screen;
+    private Gamepad gamepad;
     @Override protected void onCreate(Bundle state) {
         super.onCreate(state);
         setVolumeControlStream(AudioManager.STREAM_MUSIC);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         screen=new Screen(this);
+        gamepad=new Gamepad(this,this);
         setContentView(screen);
         screen.requestFocus();
     }
 
     @Override protected void onResume() {
         super.onResume();
+        gamepad.start();
         screen.running=true;
         screen.before=0;
         screen.invalidate();
     }
     @Override protected void onPause() {
+        gamepad.stop();
         screen.pause();
         screen.running=false;
         super.onPause();
@@ -44,15 +49,28 @@ public final class GameActivity extends Activity {
             getWindow().getInsetsController().hide(WindowInsets.Type.systemBars());
             screen.before=0;
             screen.invalidate();
-        }else screen.pause();
+        }else {gamepad.reset();screen.pause();}
     }
     @Override protected void onDestroy() {
         screen.releaseResources();
         super.onDestroy();
     }
     @SuppressWarnings("deprecation") // Android TV 12 dispatches legacy Back.
-    @Override public void onBackPressed() { screen.down(5); }
+    @Override public void onBackPressed() { screen.down(5);screen.up(5); }
+    @Override public void padChanged(int before,int now) {
+        screen.clearTaps();
+        screen.game.padInput(before,now);
+        screen.invalidate();
+    }
+    @Override public void padLost() {
+        screen.game.padLost();
+        screen.invalidate();
+    }
+    @Override public boolean dispatchGenericMotionEvent(MotionEvent event) {
+        return gamepad.motion(event) || super.dispatchGenericMotionEvent(event);
+    }
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        if(gamepad.key(event)) return true;
         int key;
         switch(event.getKeyCode()){
             case KeyEvent.KEYCODE_A:
@@ -65,18 +83,13 @@ public final class GameActivity extends Activity {
             case KeyEvent.KEYCODE_DPAD_CENTER:
             case KeyEvent.KEYCODE_ENTER:
             case KeyEvent.KEYCODE_NUMPAD_ENTER:
-            case KeyEvent.KEYCODE_BUTTON_A:
             case KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE: key=4;break;
-            case KeyEvent.KEYCODE_P:
-            case KeyEvent.KEYCODE_BUTTON_START: key=10;break;
+            case KeyEvent.KEYCODE_P: key=10;break;
             case KeyEvent.KEYCODE_BACK:
-            case KeyEvent.KEYCODE_ESCAPE:
-            case KeyEvent.KEYCODE_BUTTON_B: key=5;break;
-            case KeyEvent.KEYCODE_X:
-            case KeyEvent.KEYCODE_BUTTON_X: key=6;break;
+            case KeyEvent.KEYCODE_ESCAPE: key=5;break;
+            case KeyEvent.KEYCODE_X: key=6;break;
             case KeyEvent.KEYCODE_G:
-            case KeyEvent.KEYCODE_PROG_BLUE:
-            case KeyEvent.KEYCODE_BUTTON_Y: key=7;break;
+            case KeyEvent.KEYCODE_PROG_BLUE: key=7;break;
             case KeyEvent.KEYCODE_M:
             case KeyEvent.KEYCODE_PROG_YELLOW: key=8;break;
             default: return super.dispatchKeyEvent(event);
@@ -104,7 +117,6 @@ public final class GameActivity extends Activity {
         long before;
         double accumulator;
         Canvas canvas;
-        int horizontal=-1,vertical=-1;
         final boolean[] tap=new boolean[4];
         final boolean[] releaseTap=new boolean[4];
         Screen(Context context) {
@@ -191,6 +203,12 @@ public final class GameActivity extends Activity {
             dst.set((float)x,(float)y,(float)(x+w),(float)(y+h));
             canvas.drawRoundRect(dst,(float)r,(float)r,paint);
         }
+        public void line(double x1,double y1,double x2,double y2,int color) {
+            paint.setColor(color);
+            paint.setStrokeCap(Paint.Cap.ROUND);
+            paint.setStrokeWidth(5);
+            canvas.drawLine((float)x1,(float)y1,(float)x2,(float)y2,paint);
+        }
         public void text(String text,double x,double y,double size,int color,double width){
             paint.setTextSize((float)size);
             paint.setColor(color);
@@ -211,33 +229,22 @@ public final class GameActivity extends Activity {
             if(flip) canvas.restore();
         }
         void down(int key){
+            game.touchMode(false);
             game.press(key);
             if(key<4){tap[key]=true;releaseTap[key]=false;}
             invalidate();
         }
         void up(int key){
+            if(game.pad) return;
             if(key<4 && tap[key]) releaseTap[key]=true;
             else game.release(key);
         }
-        @Override public boolean onGenericMotionEvent(MotionEvent e) {
-            if((e.getSource()&InputDevice.SOURCE_CLASS_JOYSTICK)==0) return super.onGenericMotionEvent(e);
-            float ax=e.getAxisValue(MotionEvent.AXIS_X)+e.getAxisValue(MotionEvent.AXIS_HAT_X);
-            float ay=e.getAxisValue(MotionEvent.AXIS_Y)+e.getAxisValue(MotionEvent.AXIS_HAT_Y);
-            horizontal=axis(horizontal,ax,0);
-            vertical=axis(vertical,ay,2);
-            return true;
-        }
-        int axis(int old,float value,int key) {
-            int next=value<-.5?key:value>.5?key+1:-1;
-            if(next!=old){
-                if(old!=-1) up(old);
-                if(next!=-1) down(next);
-            }
-            return next;
+        void clearTaps() {
+            for(int i=0;i<4;i++){tap[i]=false;releaseTap[i]=false;}
         }
         void pause() {
             game.blur();
-            horizontal=vertical=-1;
+            clearTaps();
             pool.autoPause();
             before=0;
         }

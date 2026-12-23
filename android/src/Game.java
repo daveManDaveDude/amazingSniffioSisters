@@ -18,7 +18,7 @@ final class Game {
         boolean gone;
     }
 
-    int HOME=0, PLAY=1, PAUSE=2, MAP=3, HELP=4, CLEAR=5;
+    int HOME=0, PLAY=1, PAUSE=2, MAP=3, HELP=4, CLEAR=5, CHECK=6;
     int LEFT=0, RIGHT=1, UP=2, DOWN=3, OK=4, BACK=5, SWAP=6, STYLE=7, AUDIO=8, FULL=9;
     int COIN=16, BONE=17, HEART=18, SHIELD=19, CRATE=20, BELL=21, GATE=22, SPRING=23;
     int PUFF=24, CRAB=25, BEE=26, DROP=27, KING=28, FIRE=29, THORNS=30, FLOWER=31;
@@ -53,6 +53,9 @@ final class Game {
     int[] records=new int[32];
     int[] stops=new int[32];
     boolean retro=false, soundOn=true, touch=false, shield=false, grounded=true, faceLeft=false;
+    boolean pad=false, disconnected=false;
+    int padLights=0;
+    String padResult="";
     boolean[] held=new boolean[10];
     double x=0,y=0,vx=0,vy=0,cam=0,goal=0,distance=0,arena=0,walk=0;
     int time=0,clock=0,death=0,coyote=0,buffer=0,inv=0,stun=0,ride=-1,land=0;
@@ -408,10 +411,11 @@ final class Game {
     }
     void movement() {
         platforms();
+        boolean assisted=tv&&!pad;
         int dir=(held[RIGHT]?1:0)-(held[LEFT]?1:0);
         if(grace>0) grace--;
-        if(dir!=0){recentDir=dir;grace=15;glide=tv&&!grounded?dir:0;}
-        if(tv && dir==0 && glide!=0) dir=glide;
+        if(dir!=0){recentDir=dir;grace=15;glide=assisted&&!grounded?dir:0;}
+        if(assisted && dir==0 && glide!=0) dir=glide;
         if(grounded) coyote=6;
         else if(coyote>0) coyote--;
         if(buffer>0 && coyote>0 && stun==0){
@@ -420,8 +424,8 @@ final class Game {
             vy=hero==0?-14.75:-13.92;
             grounded=false;
             ride=-1;
-            if(tv && dir==0 && grace>0){dir=recentDir;glide=dir;}
-            if(tv && dir!=0) glide=dir;
+            if(assisted && dir==0 && grace>0){dir=recentDir;glide=dir;}
+            if(assisted && dir!=0) glide=dir;
             burst(x,y-7,5,1);
             effect(1);
         }
@@ -437,7 +441,7 @@ final class Game {
             }else if(Math.abs(vx)<=friction) vx=0;
             else vx+=vx<0?friction:-friction;
         }
-        if(!tv && vy< -6.3 && !held[OK] && !held[UP] && startHold==0) vy*=0.76;
+        if(!assisted && vy< -6.3 && !held[OK] && !held[UP] && startHold==0) vy*=0.76;
         if(startHold>0) startHold--;
         double lo=bossTimer>0&&bossHP>0?arena+5:26;
         double hi=bossHP>0?arena+1060:distance-22;
@@ -585,7 +589,7 @@ final class Game {
                 e.t=14;
                 effect(8);
                 burst(x,y,12,3);
-                if(tv) glide=held[LEFT]?-1:held[RIGHT]?1:recentDir;
+                if(tv&&!pad) glide=held[LEFT]?-1:held[RIGHT]?1:recentDir;
             }else if(k<=SHIELD && dx<39 && Math.abs(e.y-y+33)<53){
                 e.gone=true;
                 burst(e.x,e.y,8,0);
@@ -599,7 +603,7 @@ final class Game {
     }
     void tick() {
         clock++;
-        if(mode==PAUSE||mode==HELP||mode==HOME||mode==MAP) return;
+        if(mode==PAUSE||mode==HELP||mode==HOME||mode==MAP||mode==CHECK) return;
         for(int i=0;i<sparks.length;i++){
             E e=sparks[i];
             if(e.t<=0) continue;
@@ -629,9 +633,63 @@ final class Game {
         cam=clamp(cam,0,distance-1280);
     }
 
-    void touchMode(boolean active) { touch=active; }
+    void touchMode(boolean active) {
+        if(pad) clearInput();
+        pad=false;
+        disconnected=false;
+        padLights=0;
+        touch=active;
+    }
+    // Standard face buttons are bits 0..3. Only the D-pad can also jump or
+    // swap in a run. A diagonal left stick should always be safe for running.
+    int padDirections(int mask,boolean run) {
+        int dirs=mask&61440;
+        if(dirs==0) dirs=(mask>>4)&(run?49152:61440);
+        if(!run && (dirs&12288)!=0) dirs=dirs&12288;
+        return dirs;
+    }
+    int padKeys(int mask,boolean run) {
+        int d=padDirections(mask,run);
+        return ((d>>14)&3)|((d>>10)&12)|((mask&15)<<4)|((mask&512)<<1);
+    }
+    void padInput(int before,int now) {
+        if(!pad && (now&~before)==0) return;
+        if(!pad) clearInput();
+        pad=true;
+        touch=false;
+        disconnected=false;
+        if(mode==CHECK){
+            padLights=(now&527)|padDirections(now,false);
+            int fresh=padLights&~before;
+            if((fresh&2)!=0){closeCheck();return;}
+            if((fresh&1)!=0) padResult="Cross / A    •    Jump and select";
+            else if((fresh&4)!=0) padResult="Square / X    •    Switch sisters";
+            else if((fresh&8)!=0) padResult="Triangle / Y    •    Change graphics";
+            else if((fresh&512)!=0) padResult="Options / Start    •    Pause and resume";
+            else if((now&61440)!=0) padResult="D-pad    •    Run and navigate";
+            else if((now&983040)!=0) padResult="Left stick    •    Run and navigate";
+            return;
+        }
+        int prior=padKeys(before,mode==PLAY);
+        int next=padKeys(now,mode==PLAY);
+        int fresh=next&~prior;
+        for(int i=0;i<8;i++) if(((prior&~next)&(1<<i))!=0) release(i);
+        // A menu transition consumes the entire press, even with a chord.
+        if((fresh&1024)!=0){press(10);return;}
+        if((fresh&32)!=0){press(BACK);return;}
+        if(mode!=PLAY && (fresh&16)!=0){press(OK);return;}
+        for(int i=0;i<8;i++) if((fresh&(1<<i))!=0) press(i);
+    }
+    void padLost() {
+        if(!pad) return;
+        pad=false;
+        disconnected=true;
+        padResult="";
+        blur();
+    }
     void blur() {
         clearInput();
+        padLights=0;
         if(mode==PLAY){ mode=PAUSE;focus=1;song(); }
     }
     void style(boolean value) {
@@ -685,7 +743,10 @@ final class Game {
             if(id==2) selectMap();
             if(id==3){mode=HELP;focus=1;}
         }else if(mode==HELP){
-            home();
+            if(id==2){mode=CHECK;focus=1;padResult="";padLights=0;}
+            else home();
+        }else if(mode==CHECK){
+            closeCheck();
         }else if(mode==MAP){
             if(id>=10 && id<14 && page*4+id-10<=unlocked) begin(page*4+id-10,false);
             if(id>=15 && id<=22){page=id-15;focus=15+page;effect(11);}
@@ -745,6 +806,10 @@ final class Game {
         focus=next;
     }
     void press(int key) {
+        if(mode==CHECK){
+            if(key==OK || key==BACK) closeCheck();
+            return;
+        }
         if(key==10){
             if(mode==PLAY) blur();
             else if(mode==PAUSE) resume();
@@ -930,14 +995,72 @@ final class Game {
         txt("Nell",898,188,42,0xff3ef4e2,238);
         txt("Faster running",898,231,27,white,251);
         box(197,288,886,2,0,soft);
-        txt(tv?"Left / Right to run     •     OK or Up to jump     •     Down to switch":touch?"Hold a direction to run. Tap the up arrow to jump or the pup to switch.":"Arrows or A / D to run     •     Space to jump     •     X to switch",640,327,28,gold,918);
-        txt(tv?"Tap OK just after a direction to carry your run through a jump.":"Hold jump to leap higher. Bounce on enemies and hit crates from below.",640,371,26,white,919);
+        txt(pad?"Left stick or D-pad to run    •    Cross / A to jump    •    Square / X to switch":tv?"Left / Right to run     •     OK or Up to jump     •     Down to switch":touch?"Hold a direction to run. Tap the up arrow to jump or the pup to switch.":"Arrows or A / D to run     •     Space to jump     •     X to switch",640,327,28,gold,918);
+        txt(tv&&!pad?"Tap OK just after a direction to carry your run through a jump.":"Hold jump to leap higher. Bounce on enemies and hit crates from below.",640,371,26,white,919);
         stamp(BELL,239,427,50);
         txt("Each bell saves your progress and refills your hearts.",647,427,27,white,752);
         stamp(BONE,239,482,50);
         txt("Find three bones, dodge spikes and reach the portal.",647,482,27,white,752);
-        txt(tv?"Back pauses. Choose graphics and sound from the pause menu.":touch?"Use pause to change graphics or sound.":"P pauses    •    G graphics    •    M sound    •    F full screen",640,539,25,muted,870);
-        button(1,640,607,249,60,"Got it",12,true);
+        txt(pad?"Options pauses    •    Triangle changes graphics    •    Circle goes back":tv?"Back pauses. Choose graphics and sound from the pause menu.":touch?"Use pause to change graphics or sound.":"P pauses    •    G graphics    •    M sound    •    F full screen",640,539,25,muted,870);
+        button(1,489,607,224,60,"Got it",12,true);
+        button(2,786,607,312,60,"Controller check",-1,false);
+    }
+    void closeCheck() {
+        mode=HELP;
+        focus=2;
+        padLights=0;
+        padResult="";
+    }
+    void padKey(int bit,double cx,double cy,int colour) {
+        boolean lit=(padLights&bit)!=0;
+        int c=lit?ink:colour;
+        double r=bit>512?13:33;
+        box(cx-33,cy-30,66,66,r,dark);
+        box(cx-33,cy-33,66,66,r,lit?white:soft);
+        box(cx-30,cy-30,60,60,r,lit?gold:ink);
+        if(bit==1){
+            io.line(cx-12,cy-12,cx+12,cy+12,c);
+            io.line(cx-12,cy+12,cx+12,cy-12,c);
+        }else if(bit==2||bit==4){
+            io.box(cx-16,cy-16,32,32,bit==2?16:3,c);
+            io.box(cx-11,cy-11,22,22,bit==2?11:0,lit?gold:ink);
+        }else if(bit==8){
+            io.line(cx,cy-16,cx-16,cy+12,c);
+            io.line(cx-16,cy+12,cx+16,cy+12,c);
+            io.line(cx+16,cy+12,cx,cy-16,c);
+        }else{
+            int dx=bit==16384?-1:bit==32768?1:0;
+            int dy=bit==4096?-1:bit==8192?1:0;
+            for(int i=-1;i<=1;i+=2) io.line(cx+dx*8,cy+dy*8,cx-dx*5+dy*i*13,cy-dy*5+dx*i*13,c);
+        }
+    }
+    void controllerCheck() {
+        art(1,0,0,1280,720);
+        veil();
+        card(135,41,1010,634);
+        txt("Controller check",640,103,52,white,722);
+        txt("Move the left stick or press a button to see what it does.",640,158,27,muted,904);
+        txt("Run and navigate",376,214,25,white,343);
+        padKey(4096,376,273,white);
+        padKey(16384,301,348,white);
+        padKey(32768,451,348,white);
+        padKey(8192,376,423,white);
+        txt("D-pad or left stick",376,483,23,muted,301);
+        boolean lit=(padLights&512)!=0;
+        box(562,321,156,54,27,lit?gold:soft);
+        txt("Options",640,348,25,lit?ink:white,135);
+        txt("Pause",640,404,24,muted,172);
+        padKey(8,910,273,0xff61f9bb);
+        padKey(4,835,348,0xffff9cdf);
+        padKey(2,985,348,0xffff837e);
+        padKey(1,910,423,0xff72cfff);
+        txt("Graphics",910,214,25,white,221);
+        txt("Switch",835,405,22,white,88);
+        txt("Back",985,405,22,white,80);
+        txt("Jump",910,483,25,white,174);
+        box(197,507,886,2,0,soft);
+        txt(disconnected?"Controller disconnected. Reconnect and press a button.":padResult.length()>0?padResult:"Test safely here. Your game and settings stay the same.",640,548,27,gold,915);
+        button(1,640,611,350,58,"Circle or Back",10,true);
     }
     void pauseMenu() {
         veil();
@@ -948,7 +1071,7 @@ final class Game {
         button(2,640,363,362,60,hero==0?"Switch to Nell":"Switch to Pippa",7,false);
         button(3,640,445,362,60,"Restart stage",13,false);
         button(4,640,527,362,60,"Main menu",10,false);
-        txt("Checkpoint  "+checkpoint+" / 3",640,595,25,muted,378);
+        txt(disconnected?"Controller disconnected":"Checkpoint  "+checkpoint+" / 3",640,595,25,disconnected?gold:muted,378);
         settings();
     }
     void finish() {
@@ -1142,6 +1265,7 @@ final class Game {
         if(mode==HOME){title();return;}
         if(mode==MAP){stageMenu();return;}
         if(mode==HELP){help();return;}
+        if(mode==CHECK){controllerCheck();return;}
         scene();
         for(int i=0;i<num;i++) terrain(blocks[i]);
         for(int i=0;i<count;i++) drawItem(items[i]);

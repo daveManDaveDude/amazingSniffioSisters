@@ -43,6 +43,10 @@ const io={
     }
     ctx.fill()
   },
+  line(x1,y1,x2,y2,color){
+    ctx.strokeStyle=rgba(color);ctx.lineWidth=5;ctx.lineCap='round'
+    ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke()
+  },
   text(label,x,y,size,color,max){
     ctx.fillStyle=rgba(color)
     ctx.font=size+'px '+(retro?'Jersey':'Lilita')+', sans-serif'
@@ -95,7 +99,7 @@ function input(id,key,on){
     active.set(id,key)
   }else if(active.has(id)){
     active.delete(id)
-    if(![...active.values()].includes(key))game.release(key)
+    if(!game.state().pad&&![...active.values()].includes(key))game.release(key)
   }
 }
 function coords(e){
@@ -139,34 +143,26 @@ function controls(){
   for(let name of ['pointerup','pointercancel','lostpointercapture'])canvas.addEventListener(name,up)
   canvas.addEventListener('contextmenu',e=>e.preventDefault())
   window.addEventListener('blur',reset)
-  window.addEventListener('gamepaddisconnected',reset)
   document.addEventListener('visibilitychange',()=>{if(document.hidden)reset()})
 }
-let padsAllowed=true
-function pads(){
-  if(!padsAllowed)return
-  let p
-  try{p=navigator.getGamepads?.()?.[0]}catch{padsAllowed=false;return}
-  if(!p||p.mapping!=='standard')return
-  const down=i=>p.buttons[i]?.pressed
-  const buttons=[down(14)||p.axes[0]<-.47,down(15)||p.axes[0]>.47,down(12),down(13),down(0),down(9)||down(1),down(2),down(3)]
-  for(let i=0;i<buttons.length;i++){
-    if(buttons[i]&&!active.has('pad'+i)){game.touchMode(false);soundInit()}
-    input('pad'+i,i,buttons[i])
-  }
-}
+const controller=new GamepadInput((before,now)=>{
+  if(now&~before){soundInit();active.clear();pointers.clear()}
+  game.padInput(before,now)
+  game.draw()
+},()=>game.padLost())
 let previous=0,acc=0
 function frame(now){
   const passed=now-previous
   previous=now
   acc+=Math.min(100,passed)
-  pads()
+  controller.poll()
   while(acc>=1000/60){game.tick();acc-=1000/60}
   const s=game.state()
   if(lastMode!==s.mode){
     lastMode=s.mode
-    live.textContent=['Main menu','Playing stage '+(1+s.level),'Paused','Stage select','How to play','Stage clear'][s.mode]
+    live.textContent=['Main menu','Playing stage '+(1+s.level),'Paused','Stage select','How to play','Stage clear','Controller check'][s.mode]
   }
+  if(s.mode===6&&s.padResult&&live.textContent!==s.padResult)live.textContent=s.padResult
   if(s.mode===1||now-lastDraw>30){game.draw();lastDraw=now}
   requestAnimationFrame(frame)
 }
